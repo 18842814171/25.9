@@ -150,18 +150,26 @@ def connected_primitive_components(
     graph: nx.Graph,
     *,
     layer: str | None = None,
+    layer_patterns: tuple[str, ...] | None = None,
     node_ids: Iterable[str] | None = None,
 ) -> list[list[dict[str, Any]]]:
     """Return connected components of primitive nodes (endpoint/orphan edges)."""
+    from utils.entity_json import layer_matches_patterns
+
     if node_ids is not None:
         allowed = {str(n) for n in node_ids}
     else:
-        allowed = {
-            str(nid)
-            for nid, data in graph.nodes(data=True)
-            if data.get("node_kind") == "primitive"
-            and (layer is None or data.get("layer") == layer)
-        }
+        allowed = set()
+        for nid, data in graph.nodes(data=True):
+            if data.get("node_kind") != "primitive":
+                continue
+            lyr = data.get("layer")
+            if layer_patterns is not None:
+                if not layer_matches_patterns(lyr, layer_patterns):
+                    continue
+            elif layer is not None and lyr != layer:
+                continue
+            allowed.add(str(nid))
 
     sub = graph.subgraph(allowed).copy()
     # keep only join-related edges

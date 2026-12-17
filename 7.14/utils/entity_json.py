@@ -1,5 +1,4 @@
-"""读取 entity_export 写出的根目录 JSON（handle/type/layer/attributes 列表）。"""
-
+# -*- coding: gbk -*-
 from __future__ import annotations
 
 import json
@@ -13,20 +12,20 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 # Fixed product naming when callers do not pass an export config.
 _MODE_SUFFIX = {
-    "line": "巷道",
-    "text": "文字",
-    "facility": "设施",
-    "legend": "图例",
+    "line": "ֱ��",
+    "text": "����",
+    "facility": "��ʩ",
+    "legend": "ͼ��",
 }
 
 
 def load_export_config(config_path: Path | str) -> dict:
     if config_path is None or str(config_path).strip() == "":
-        raise ValueError("必须指定导出配置文件路径，不允许默认或留空")
+        raise ValueError("export config path is required; empty/default is not allowed")
     path = Path(config_path)
     if not path.is_file():
-        raise FileNotFoundError(f"导出配置不存在: {path}")
-    with open(path, encoding="utf-8") as f:
+        raise FileNotFoundError(f"export config not found: {path}")
+    with open(path, encoding="gbk") as f:
         return json.load(f)
 
 
@@ -38,17 +37,18 @@ def exported_json_path(
     base_dir: Path | str | None = None,
     filename: str | None = None,
 ) -> Path:
-    """解析导出 JSON 路径。
+    """Resolve path of an exported entity JSON.
 
-    若传入 ``config_path``，按配置中该 mode 的 ``output_filename`` 模板；
-    否则仅用固定命名 ``{stem}-{巷道|文字|设施|图例}.json``（不读取任何默认配置文件）。
+    If ``config_path`` is given, use that mode's ``output_filename`` template.
+    Otherwise use fixed naming ``{stem}-{suffix}.json`` (no default config file).
     """
     if filename:
         name = filename
     elif config_path is not None and str(config_path).strip() != "":
         config = load_export_config(config_path)
         section = config[mode]
-        # 图号含点号（如 2026.1-1），不可用 Path(stem).stem，否则会被截断
+        # Drawing ids may contain dots (e.g. 2026.1-1); do not use Path(stem).stem
+        # or the name will be truncated.
         name = (
             section["output_filename"]
             .replace("{dxf_name}", stem)
@@ -79,7 +79,7 @@ def load_entity_export(path: Path | str) -> list[dict]:
     if not p.is_file():
         raise FileNotFoundError(
             f"entity export JSON not found: {p} "
-            f"(run: python utils/entity_export.py --mode …)"
+            f"(run: python utils/entity_export.py --mode <mode>)"
         )
     with open(p, encoding="utf-8") as f:
         data = json.load(f)
@@ -88,19 +88,45 @@ def load_entity_export(path: Path | str) -> list[dict]:
     return data
 
 
+def export_layer_patterns(config: dict | Path | str, mode: str) -> tuple[str, ...]:
+    """Read layer substring list for a mode (same rules as entity_export)."""
+    if not isinstance(config, dict):
+        config = load_export_config(config)
+    section = config.get(mode)
+    if not isinstance(section, dict):
+        raise ValueError(f"export config missing section: {mode}")
+    raw = section.get("layers") or []
+    if not raw:
+        raise ValueError(f"export config {mode}.layers is empty")
+    return tuple(str(x) for x in raw)
+
+
+def layer_matches_patterns(layer: str | None, patterns: Iterable[str]) -> bool:
+    """True if layer name contains any pattern (export substring rule)."""
+    if not layer:
+        return False
+    name = str(layer)
+    return any(str(p) in name for p in patterns)
+
+
 def filter_export_entities(
     entities: list[dict],
     *,
     types: Iterable[str] | None = None,
     layers: Iterable[str] | None = None,
+    layer_patterns: Iterable[str] | None = None,
 ) -> list[dict]:
     type_set = set(types) if types is not None else None
     layer_set = set(layers) if layers is not None else None
+    patterns = tuple(layer_patterns) if layer_patterns is not None else None
     out: list[dict] = []
     for ent in entities:
         if type_set is not None and ent.get("type") not in type_set:
             continue
-        if layer_set is not None and ent.get("layer") not in layer_set:
+        layer = ent.get("layer")
+        if layer_set is not None and layer not in layer_set:
+            continue
+        if patterns is not None and not layer_matches_patterns(layer, patterns):
             continue
         out.append(ent)
     return out
@@ -138,9 +164,10 @@ def _xy_from_attributes(attributes: dict) -> tuple[float, float] | None:
 
 
 def to_annotation_record(entity: dict, *, ref_size: float | None = None) -> dict | None:
-    """导出实体 → step1a 标注节点；只保留抽象 shape_type，不存原始 DXF 类型。
+    """Export entity -> step1a annotation node; keep abstract shape_type only (no raw DXF type).
 
-    保留 text / point-like / line-like；line-like 可参与字–线–字绑定与图例分隔线记录。
+    Keeps text / point-like / line-like; line-like can join text-line-text binding
+    and legend separator-line records.
     """
     from .shape_abstract import classify_shape
 
@@ -176,7 +203,7 @@ def to_annotation_record(entity: dict, *, ref_size: float | None = None) -> dict
     if shape_type == "text":
         h = attrs.get("char_height", attrs.get("height", 0.0))
         rec["char_height"] = float(h or 0.0)
-        # 字串横向跨度近似：字高 × 字符数（汉字按等宽）
+        # Approximate horizontal span: char_height * char count (CJK as full-width).
         t = rec["text"]
         rec["length"] = float(h or 0.0) * max(len(t), 1)
     elif shape_type == "point-like":
@@ -205,7 +232,7 @@ def to_annotation_record(entity: dict, *, ref_size: float | None = None) -> dict
 
 
 def to_facility_record(entity: dict) -> dict | None:
-    """设施导出实体 → stage2 图元节点字段。"""
+    """Facility export entity -> stage2 graph node fields."""
     et = str(entity.get("type") or "")
     attrs = entity.get("attributes") or {}
     pos = _xy_from_attributes(attrs)
@@ -346,13 +373,14 @@ def load_annotation_records(
     types: Iterable[str] | None = None,
     include_line_like: bool = True,
 ) -> tuple[list[dict], Path]:
-    """加载文字导出 JSON → 标注记录（含 shape_type）。
+    """Load text-export JSON -> annotation records (with shape_type).
 
-    默认不限 DXF 类型；默认保留 line-like（字–线–字绑定 / 图例分隔线）。
+    By default does not filter DXF types; keeps line-like (text-line-text binding /
+    legend separators).
     """
     json_path = Path(path) if path else exported_json_path(stem, "text")
     entities = filter_export_entities(load_entity_export(json_path), types=types)
-    # 先收文字估字高，再统一分类
+    # Estimate char height from text entities first, then classify uniformly.
     provisional_heights = []
     for ent in entities:
         et = str(ent.get("type") or "")
@@ -384,10 +412,14 @@ def load_facility_records(
     path: Path | str | None = None,
     types: Iterable[str] | None = None,
     layers: Iterable[str] | None = None,
+    layer_patterns: Iterable[str] | None = None,
 ) -> tuple[list[dict], Path]:
     json_path = Path(path) if path else exported_json_path(stem, "facility")
     entities = filter_export_entities(
-        load_entity_export(json_path), types=types, layers=layers
+        load_entity_export(json_path),
+        types=types,
+        layers=layers,
+        layer_patterns=layer_patterns,
     )
     records = []
     for ent in entities:
@@ -404,7 +436,7 @@ def load_legend_annotation_records(
     types: Iterable[str] | None = None,
     include_line_like: bool = True,
 ) -> tuple[list[dict], Path]:
-    """图例 JSON → step1a 标注记录（测点/钻孔图例模板；默认含 line-like）。"""
+    """Legend JSON -> step1a annotation records (probe/bolt templates; line-like kept by default)."""
     json_path = Path(path) if path else exported_json_path(stem, "legend")
     entities = filter_export_entities(load_entity_export(json_path), types=types)
     provisional_heights = []

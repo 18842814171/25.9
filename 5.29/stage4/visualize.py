@@ -34,6 +34,8 @@ SEM_COLORS = {
   SEM_UNCLASSIFIED: "#aaaaaa",
 }
 WALL_COLOR = "#878787"
+STRUCTURE_WALL_COLOR = "#000000"
+STRUCTURE_WALL_LW = 0.6
 CENTERLINE_COLOR = "#1f77b4"
 CENTERLINE_LW = 1.2
 STUB_LW = 2.4
@@ -336,7 +338,7 @@ def visualize_corrected_centerlines(
     title
     or (
       f"corrected centerlines"
-      f"{' (labeled)' if label else ''} — "
+      f"{' (labeled)' if label else ''}  "
       f"Corr={roles.get(ROLE_CORRIDOR, 0)} "
       f"Aux={roles.get(ROLE_AUXILIARY, 0)} "
       f"Ch={roles.get(ROLE_NICHE, 0)} "
@@ -367,12 +369,17 @@ def visualize_structure_graph(
   tunnel_graph: nx.Graph,
   save_path: str | Path,
   *,
+  walls_graph: nx.Graph | None = None,
   label: bool = False,
   title: str | None = None,
   figsize: tuple[float, float] = (20, 14),
   dpi: int = 200,
 ) -> Path:
-  """Draw structure graph: corridor / auxiliary / niche / unclassified (geometry only)."""
+  """Draw structure graph: corridor / auxiliary / niche / unclassified (geometry only).
+
+  Optional ``walls_graph`` (typically step4A residual semantic graph) draws wall
+  segments as a black underlay.
+  """
   save_path = Path(save_path)
   save_path.parent.mkdir(parents=True, exist_ok=True)
   _configure_plot_font()
@@ -380,6 +387,21 @@ def visualize_structure_graph(
 
   fig, ax = plt.subplots(figsize=figsize)
   bounds: list[tuple[float, float]] = []
+  has_walls = False
+
+  if walls_graph is not None:
+    for nid, data in walls_graph.nodes(data=True):
+      if str(data.get("node_type", "")) != "wall":
+        continue
+      eps = _node_eps(walls_graph, str(nid))
+      if eps is None:
+        continue
+      ax.plot(
+        [eps[0][0], eps[1][0]], [eps[0][1], eps[1][1]],
+        color=STRUCTURE_WALL_COLOR, lw=STRUCTURE_WALL_LW, alpha=0.85, zorder=1,
+      )
+      bounds.extend([eps[0], eps[1]])
+      has_walls = True
 
   for nid, data in tunnel_graph.nodes(data=True):
     eps = _node_eps(tunnel_graph, str(nid))
@@ -408,7 +430,7 @@ def visualize_structure_graph(
     title
     or (
       "structure graph"
-      f"{' (labeled)' if label else ''} — "
+      f"{' (labeled)' if label else ''} - "
       f"Corr={roles.get(ROLE_CORRIDOR, 0)} "
       f"Aux={roles.get(ROLE_AUXILIARY, 0)} "
       f"Ch={roles.get(ROLE_NICHE, 0)} "
@@ -429,6 +451,13 @@ def visualize_structure_graph(
       label="unclassified (Unc)",
     ),
   ]
+  if has_walls:
+    legend.insert(
+      0,
+      Line2D(
+        [0], [0], color=STRUCTURE_WALL_COLOR, lw=STRUCTURE_WALL_LW, label="wall",
+      ),
+    )
   ax.legend(handles=legend, loc="upper right", fontsize=7, prop=font_prop)
   fig.savefig(save_path, dpi=dpi, bbox_inches="tight")
   plt.close(fig)

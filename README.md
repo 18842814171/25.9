@@ -1,3 +1,9 @@
+运行前重要说明
+跨系列时必检查 7.14\step1a\config.py
+    #XJH系列：6，4；2026系列：3，2
+    bind_id_value_cap_norm: float = 3.0
+    bind_value_value_cap_norm: float = 2.0
+===============
 批处理脚本说明
 ==============
 
@@ -52,8 +58,8 @@
 `--cfg` 必填（亦兼容 `--config`）。配置中 `layers` 为图层名子串，非全等；可选 `exclude_layer_keywords` 在已命中图层中再按关键词排除。传入 `--src` 时导出该整图；省略 `--src` 时遍历 `test_input/*.dxf`（局部图）。
 
 ```text
-python batch_export_test_input.py --src 2026.1-1/2026.1-1.dxf --cfg 2026.1-1/config.json --with-legend
-
+python batch_export_test_input.py --src 2026.1-1/2026.1-1-cleaned.dxf --cfg 2026.1-1/config.json --with-legend
+python batch_export_test_input.py --src XJH/XJH-cleaned.dxf --cfg XJH/config.json --with-legend
 python batch_export_test_input.py --cfg 2026.1-1/config.json
 
 ```
@@ -65,8 +71,8 @@ python batch_export_test_input.py --cfg 2026.1-1/config.json
 对指定整图跑通 `5.29` 与 `7.14` 全部计算步骤（含标注图例模板、识别规则标定）；写出 `{整图图号}_output` 与阶段统计。**不调用导出脚本**；须事先完成步骤 1 的整图导出（含图例）。
 
 ```text
-.\run_full_drawing.bat --src 2026.1-1/2026.1-1.dxf
-.\run_full_drawing.bat --src XJH\XJH2025.9.30.dxf
+.\run_full_drawing.bat --src 2026.1-1/2026.1-1-cleaned.dxf
+.\run_full_drawing.bat --src XJH\XJH-cleaned.dxf
 run_full_drawing.bat --src 2026.1-2\2026.1-2 --output-root D:\自定义输出根目录
 ```
 

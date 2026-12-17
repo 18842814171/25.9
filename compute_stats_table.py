@@ -113,8 +113,6 @@ def aggregate(docs: list[dict[str, Any]]) -> dict[str, Any]:
         ("crossbar-connect边", ("714-stage1", "structure_with_texts", "edge_counts", "crossbar-connect")),
         # 表4-4-6
         ("设施总数", ("714-stage2", "facility_graph", "facility_summary", "facility_count")),
-        ("未分型设施", ("714-stage2", "facility_graph", "facility_summary", "by_type", "未分型")),
-        ("行车风门", ("714-stage2", "facility_graph", "facility_summary", "by_type", "行车风门")),
         ("设施关联中心线候选数", ("714-stage2", "structure_with_facilities", "facility_attach_summary", "centerline_candidates")),
         ("超阈值未关联设施", ("714-stage2", "structure_with_facilities", "facility_attach_summary", "skipped", "beyond_threshold")),
         ("缺失坐标未关联设施", ("714-stage2", "structure_with_facilities", "facility_attach_summary", "skipped", "missing_xy")),
@@ -157,6 +155,9 @@ def aggregate(docs: list[dict[str, Any]]) -> dict[str, Any]:
         )
         if isinstance(attached, dict):
             attached_facility_total += sum(_num(x) for x in attached.values())
+            present["成功关联设施"] += 1
+        elif attached is not None:
+            attached_facility_total += _num(attached)
             present["成功关联设施"] += 1
 
     results: dict[str, Any] = {}
@@ -264,8 +265,6 @@ TABLE_SECTIONS: list[tuple[str, list[str]]] = [
         [
             "设施总数",
             "成功关联设施",
-            "未分型设施",
-            "行车风门",
             "未关联设施",
             "设施关联中心线候选数",
             "超阈值未关联设施",

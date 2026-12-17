@@ -1,10 +1,11 @@
+# -*- coding: gbk -*-
 """
 Unified bend detection on the endpoint graph.
 
-Topology layer (once): ``detect_bends`` â†’ ``attach_bend_markers_to_graph``.
+Topology layer (once): ``detect_bends`` ? ``attach_bend_markers_to_graph``.
 Inference layers (many):
-  Step 2A â€” ``blocked_line_pairs_from_graph``
-  Step 2B â€” ``residual_bend_doc_from_graph``
+  Step 2A ? ``blocked_line_pairs_from_graph``
+  Step 2B ? ``residual_bend_doc_from_graph``
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from stage2.graph_usage import info_list_from_endpoint_graph
 
 @dataclass
 class BendLayerConfig:
-  # ä¸ CorridorPipelineConfig.endpoint_link_gap ä¿æŒä¸€è‡´ï¼›å‹¿åœ¨åˆ†æ­¥è„šæœ¬å¦å†™é»˜è®¤å€¼ã€‚
+  # ? CorridorPipelineConfig.endpoint_link_gap ±£³ÖÒ»ÖÂ£»ÎğÔÚ·Ö²½½Å±¾ÁíĞ´Ä¬ÈÏÖµ?
   endpoint_link_gap: float = 1.0
   angle_th_deg: float = 5.0
   colinear_angle_deg: float = 6.0
@@ -49,6 +50,10 @@ class BendLayerConfig:
   clip_lateral_radius_scale: float = 0.35
   small_arc_chord_scale: float = 1.0
   small_arc_radius_scale: float = 1.0
+  # ???????¦Ë???????
+  roadway_radius_p75_scale: float = 2.0
+  roadway_pair_center_scale: float = 0.25
+  roadway_pair_gap_scale: float = 0.15
   junction_radius_scale: float = 0.35
   # Resolved from drawing statistics (see drawing_scale.py).
   median_line_length: float = 0.0
@@ -384,7 +389,7 @@ def _best_line_pair_at_arc(
   Enumerate local candidates per endpoint, then rank pairs by:
     1) both ends close to arc (d0 + d1)
     2) intersection near arc midpoint
-    3) deflection near 90Â° (fillet-like)
+    3) deflection near 90¡ã (fillet-like)
   """
   gap = cfg.endpoint_link_gap
   sides = [

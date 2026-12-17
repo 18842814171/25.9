@@ -1,8 +1,9 @@
-"""step1b-1：绘制 structure_graph_with_texts 核对图。
+"""step1b-1: draw structure_graph_with_texts check figure.
 
-用法（在仓库根目录）：
-  python step1b/1_visualize.py --stem 2026.1-1 --output-dir path/to/714-stage1 \\
-    --corridor-json path/to/stem-巷道.json
+Usage (cwd = 7.14):
+  python step1b/1_visualize.py --stem 4-1 --output-dir path/to/714-stage1
+  python step1b/1_visualize.py --stem 4-1 --output-dir path/to/714-stage1 ^
+    --corridor-json path/to/4-1-corridor.json
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ if str(_DIR) not in sys.path:
 
 from config import (
     Step1bConfig,
+    corridor_json,
     structure_graph_with_texts_pkl,
     structure_graph_with_texts_png,
 )
@@ -47,7 +49,13 @@ def main() -> None:
         "--corridor-json",
         type=str,
         default="",
-        help="original corridor entities JSON (-巷道.json), drawn in black",
+        help="original corridor entities JSON, drawn in black",
+    )
+    parser.add_argument(
+        "--corridor-dir",
+        type=str,
+        default="",
+        help="directory for corridor JSON when --corridor-json omitted",
     )
     args = parser.parse_args()
     out = args.output_dir or None
@@ -58,13 +66,18 @@ def main() -> None:
     if not pkl_path.is_file():
         raise FileNotFoundError(f"graph not found: {pkl_path}")
 
+    corr_path = corridor_json(
+        args.stem,
+        CFG,
+        base_dir=args.corridor_dir or None,
+        path=args.corridor_json or None,
+    )
     corridors = None
-    if args.corridor_json:
-        corr_path = Path(args.corridor_json)
-        if not corr_path.is_file():
-            raise FileNotFoundError(f"corridor json not found: {corr_path}")
+    if corr_path.is_file():
         corridors = load_corridor_entities(corr_path)
         print(f"corridor: {corr_path} ({len(corridors)} entities)")
+    else:
+        print(f"corridor json missing (skip black base): {corr_path}")
 
     graph = load_graph(pkl_path)
     out_png = structure_graph_with_texts_png(args.stem, out)

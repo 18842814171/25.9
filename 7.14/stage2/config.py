@@ -1,23 +1,29 @@
-"""stage2 顶层配置：阈值仅在此定义，子模块不得另行设定。"""
+"""stage2 顶层配置：阈值仅在此定义，子模块不得另行设定。
+
+设施图层须由本图导出配置（``--export-cfg``）提供，见
+``utils.entity_json.export_layer_patterns``；不得在此硬编码图层名或默认图号。
+"""
 
 from __future__ import annotations
 
+import argparse
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from utils.paths import project_root
+from utils.entity_json import export_layer_patterns, load_export_config
+from utils.paths import code_root, project_root, resolve_config_path
 
 
 @dataclass
 class Stage2Config:
-    default_stem: str = "2026.1-1"
-    facility_layer: str = "通风设施"
-    template_layer: str = "图例"
+    export_config_path: str = ""
+    facility_layers: tuple[str, ...] = ()
     fallback_char_height: float = 10.0
 
     # 从根目录 elements JSON 筛选的图元类型（含块参照与填充）
@@ -76,12 +82,78 @@ class Stage2Config:
     facility_stroke_linewidth: float = 1.6
     facility_hatch_alpha: float = 0.55
 
+    @classmethod
+    def from_export_config(cls, path: Path | str) -> Stage2Config:
+        """从本图 entity_export 配置文件加载设施/图例图层子串。"""
+        cfg_path = resolve_config_path(path)
+        export_cfg = load_export_config(cfg_path)
+        return cls(
+            export_config_path=str(cfg_path.resolve().as_posix()),
+            facility_layers=export_layer_patterns(export_cfg, "facility"),
+        )
+
+    @classmethod
+    def from_graph_meta(cls, graph_meta: dict[str, Any]) -> Stage2Config:
+        """从 facility_primitives_graph / facility_graph 的 graph 元数据恢复。"""
+        saved = graph_meta.get("stage2_config") or {}
+        facility_layers = graph_meta.get("facility_layers") or saved.get("facility_layers") or ()
+        cfg = cls(
+            export_config_path=str(saved.get("export_config_path") or ""),
+            facility_layers=tuple(facility_layers),
+        )
+        for key, value in saved.items():
+            if not hasattr(cfg, key) or key in {
+                "export_config_path",
+                "facility_layers",
+                "primitive_entity_types",
+                "attach_centerline_roles",
+                "figure_font_candidates",
+            }:
+                continue
+            setattr(cfg, key, value)
+        if saved.get("primitive_entity_types"):
+            cfg.primitive_entity_types = tuple(saved["primitive_entity_types"])
+        if saved.get("attach_centerline_roles"):
+            cfg.attach_centerline_roles = tuple(saved["attach_centerline_roles"])
+        if saved.get("figure_font_candidates"):
+            cfg.figure_font_candidates = tuple(saved["figure_font_candidates"])
+        return cfg
+
     def to_json(self) -> dict:
         data = asdict(self)
         data["primitive_entity_types"] = list(self.primitive_entity_types)
+        data["facility_layers"] = list(self.facility_layers)
         data["attach_centerline_roles"] = list(self.attach_centerline_roles)
         data["figure_font_candidates"] = list(self.figure_font_candidates)
         return data
+
+
+def add_stage2_cli_args(parser: argparse.ArgumentParser) -> None:
+    """stage2 入口脚本共用：图号与导出配置均须显式传入。"""
+    parser.add_argument("--stem", type=str, required=True, help="图号（无默认）")
+    parser.add_argument(
+        "--export-cfg",
+        "--cfg",
+        dest="export_cfg",
+        type=str,
+        default="",
+        help="本图 entity_export 配置文件路径（脚本 0 必填；后续步骤可省略并从图元图元数据恢复）",
+    )
+
+
+def resolve_stage2_config(
+    *,
+    export_cfg: str | Path | None,
+    graph_meta: dict[str, Any] | None = None,
+) -> Stage2Config:
+    if export_cfg:
+        return Stage2Config.from_export_config(export_cfg)
+    if graph_meta:
+        cfg = Stage2Config.from_graph_meta(graph_meta)
+        if not cfg.facility_layers:
+            raise ValueError("图元图缺少 facility_layers，请传入 --export-cfg 或重跑脚本 0")
+        return cfg
+    raise ValueError("须指定 --export-cfg，或从已含 stage2_config 的图元图恢复")
 
 
 def stage2_dir() -> Path:

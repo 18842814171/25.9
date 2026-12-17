@@ -73,4 +73,6 @@ def infer_attach_threshold(
             distances.append(dist)
     if len(distances) < 3:
         return fallback
-    return float(np.percentile(distances, float(attach_distance_percentile)))
+    inferred = float(np.percentile(distances, float(attach_distance_percentile)))
+    # 分位数在锚点整体贴线时会被压得过小；fallback 已含巷宽系数，作为关联阈值下限。
+    return max(inferred, fallback)

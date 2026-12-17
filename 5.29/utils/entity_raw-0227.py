@@ -26,12 +26,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 def load_export_config(config_path: Path | str) -> dict:
     path = Path(config_path)
     if not path.is_file():
-        raise FileNotFoundError(f"配置文件不存在: {path}")
-    with open(path, encoding="utf-8") as f:
+        raise FileNotFoundError(f"配置文件不存�?: {path}")
+    with open(path, encoding="gbk") as f:
         return json.load(f)
 
 def resolve_output_filename(template: str, dxf_path: Path) -> str:
-    """将 output_filename 模板中的占位符替换为 DXF 相关信息。"""
+    """�? output_filename 模板中的占位符替换为 DXF 相关信息�?"""
     dxf_name = dxf_path.stem
     return (
         template.replace("{dxf_name}", dxf_name)
@@ -51,10 +51,10 @@ def resolve_export_settings(config: dict, mode: str | None = None) -> dict:
     export_mode = (mode or config.get("mode", "line")).lower()
     if export_mode not in {"line", "text", "facility", "legend"}:
         raise ValueError(
-            f"mode 必须是 'line'、'text'、'facility' 或 'legend'，当前为: {export_mode}"
+            f"mode 必须�? 'line'�?'text'�?'facility' �? 'legend'，当前为: {export_mode}"
         )
     if export_mode not in config:
-        raise ValueError(f"配置缺少 mode 段: {export_mode}")
+        raise ValueError(f"配置缺少 mode �?: {export_mode}")
 
     dxf_path = _resolve_path(config["dxf_file_path"], PROJECT_ROOT)
     section = config[export_mode]
@@ -66,7 +66,7 @@ def resolve_export_settings(config: dict, mode: str | None = None) -> dict:
         if not desired_types:
             desired_types = None
     if "layers" not in section or not section.get("layers"):
-        raise ValueError(f"配置缺少非空字段 {export_mode}.layers（按图层子串提取）")
+        raise ValueError(f"配置缺少非空字段 {export_mode}.layers（按图层子串提取�?")
     desired_layers = section["layers"]
 
     output_filename = resolve_output_filename(section["output_filename"], dxf_path)
@@ -332,11 +332,11 @@ def exec(config_path: Path | str, mode: str | None = None):
     with open(output_path, 'w', encoding='utf-8') as f:
         json.dump(entities_data, f, indent=4, ensure_ascii=False)
 
-    print(f"\nExported {len(entities_data)} RAW entities → {output_path}")
+    print(f"\nExported {len(entities_data)} RAW entities �? {output_path}")
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description="从 DXF 导出 RAW 实体 JSON")
+    parser = argparse.ArgumentParser(description="�? DXF 导出 RAW 实体 JSON")
     parser.add_argument(
         "--cfg",
         "--config",

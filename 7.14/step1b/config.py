@@ -28,6 +28,12 @@ class Step1bConfig:
     # 仅向这些角色的中心线关联
     attach_centerline_roles: tuple[str, ...] = ("corridor", "auxiliary")
 
+    # Corridor-name texts: orientation gate before distance;
+    # no orthogonal nearest-neighbor fallback.
+    # Control-point / borehole cluster anchors still use distance only.
+    attach_orientation_tol_deg: float = 25.0
+    attach_corridor_name_require_orientation: bool = True
+
     # 核对图
     figure_dpi: int = 160
     figure_font_candidates: tuple[str, ...] = (
@@ -97,3 +103,34 @@ def structure_graph_with_texts_json(stem: str, out_dir: Path | str | None = None
 
 def structure_graph_with_texts_png(stem: str, out_dir: Path | str | None = None) -> Path:
     return output_dir(out_dir) / f"{stem}-structure_graph_with_texts.png"
+
+def corridor_json(
+    stem: str,
+    cfg: Step1bConfig | None = None,
+    *,
+    base_dir: Path | str | None = None,
+    path: Path | str | None = None,
+) -> Path:
+    if path is not None:
+        p = Path(path)
+        if not p.is_absolute():
+            p = project_root() / p
+        return p
+    cfg = cfg or Step1bConfig()
+    name = cfg.corridor_json_template.format(stem=stem)
+    from utils.paths import code_root
+    repo_root = project_root()
+    workspace_root = code_root()
+    root = Path(base_dir) if base_dir is not None else repo_root
+    if not root.is_absolute():
+        root = repo_root / root
+    candidates = [
+        root / name,
+        repo_root / name,
+        workspace_root / name,
+        workspace_root / "test_input" / name,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]

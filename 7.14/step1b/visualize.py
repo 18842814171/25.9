@@ -19,14 +19,12 @@ from config import Step1bConfig
 
 
 def load_corridor_entities(path: Path) -> list[dict]:
+    """Load original corridor export JSON for the black base layer."""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, list):
         raise ValueError(f"corridor export must be a list: {path}")
-    # 与 stage2 核对图一致：剔除飞出主体图幅的异常巷道图元
-    from stage2.visualize import filter_corridor_spatial_outliers
-
-    return filter_corridor_spatial_outliers(data)
+    return data
 
 
 def draw_corridors(

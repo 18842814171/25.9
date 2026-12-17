@@ -1,10 +1,11 @@
+# -*- coding: gbk -*-
 """
 Step 2A arc bend detection CLI.
 
 Classify each ARC as fillet or unknown; write arc_bend.json before normalize.
 
 Example:
-  python step2A/arc_bend_detect.py --stem part2-å··é“
+  python step2A/arc_bend_detect.py --stem part2-å··é“
 """
 
 from __future__ import annotations
@@ -71,13 +72,15 @@ def export_arc_bend_detect(
     out_path,
   )
 
-  n_fillet = sum(1 for r in arc_records if r.get("status") == "fillet")
-  n_unknown = len(arc_records) - n_fillet
+  n_roadway = sum(1 for r in arc_records if r.get("status") == "ÏïµÀÔ²½Ç")
+  n_refuge = sum(1 for r in arc_records if r.get("status") == "¶ã±ÜíÏ")
   return {
     "arc_records": arc_records,
     "path": out_path,
-    "fillet_count": n_fillet,
-    "unknown_count": n_unknown,
+    "fillet_count": n_roadway,
+    "unknown_count": n_refuge,
+    "roadway_count": n_roadway,
+    "refuge_count": n_refuge,
   }
 
 
@@ -86,7 +89,7 @@ def main() -> None:
 
   defaults = CorridorPipelineConfig()
   parser = argparse.ArgumentParser(
-    description="Step 2A: init-graph â†’ arc_bend.json (detect only, no geometry rewrite)",
+    description="Step 2A: init-graph â†? arc_bend.json (detect only, no geometry rewrite)",
   )
   parser.add_argument("--stem", required=True, help="Dataset stem matching init-graph")
   parser.add_argument("--raw", type=Path, default=None, help="Raw directory (default: step2A/raw/)")
@@ -118,9 +121,9 @@ def main() -> None:
   )
   print(
     f"[step2A/arc_bend_detect] arcs={len(result['arc_records'])} "
-    f"fillet={result['fillet_count']} unknown={result['unknown_count']}",
+    f"ÏïµÀÔ²½Ç={result['roadway_count']} ¶ã±ÜíÏ={result['refuge_count']}",
   )
-  print(f"[step2A/arc_bend_detect] â†’ {result['path']}")
+  print(f"[step2A/arc_bend_detect] â†? {result['path']}")
 
 
 if __name__ == "__main__":

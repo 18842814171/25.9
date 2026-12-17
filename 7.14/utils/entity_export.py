@@ -57,7 +57,7 @@ def load_export_config(config_path: Path | str) -> dict:
     path = Path(config_path)
     if not path.is_file():
         raise FileNotFoundError(f"导出配置不存在: {path}")
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="gbk") as f:
         return json.load(f)
 
 

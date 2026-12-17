@@ -92,27 +92,47 @@ def _try_attach(
     py: float,
     centerlines: list[dict[str, Any]],
     threshold: float,
+    *,
+    text_rotation_deg: float | None = None,
+    orientation_tol_deg: float | None = None,
 ) -> dict[str, Any] | None:
-    hit = nearest_centerline(px, py, centerlines)
+    hit = nearest_centerline(
+        px,
+        py,
+        centerlines,
+        text_rotation_deg=text_rotation_deg,
+        orientation_tol_deg=orientation_tol_deg,
+    )
     if hit is None:
+        if text_rotation_deg is not None and orientation_tol_deg is not None:
+            # No same-orientation candidate: do not fall back to orthogonal nearest.
+            graph.nodes[source_id]["attach_status"] = "no_oriented_centerline"
+            graph.nodes[source_id]["text_rotation"] = float(text_rotation_deg)
         return None
     if float(hit["distance"]) > threshold:
         graph.nodes[source_id]["attach_status"] = "beyond_threshold"
         graph.nodes[source_id]["nearest_centerline_id"] = hit["centerline_id"]
         graph.nodes[source_id]["nearest_distance"] = hit["distance"]
+        if hit.get("angle_diff_deg") is not None:
+            graph.nodes[source_id]["angle_diff_deg"] = hit["angle_diff_deg"]
         return None
     cid = hit["centerline_id"]
-    graph.add_edge(
-        source_id,
-        cid,
-        edge_kind=EDGE_ON_CENTERLINE,
-        distance=float(hit["distance"]),
-        t=float(hit["t"]),
-        foot_x=float(hit["foot_x"]),
-        foot_y=float(hit["foot_y"]),
-    )
+    edge_attrs: dict[str, Any] = {
+        "edge_kind": EDGE_ON_CENTERLINE,
+        "distance": float(hit["distance"]),
+        "t": float(hit["t"]),
+        "foot_x": float(hit["foot_x"]),
+        "foot_y": float(hit["foot_y"]),
+    }
+    if hit.get("angle_diff_deg") is not None:
+        edge_attrs["angle_diff_deg"] = float(hit["angle_diff_deg"])
+    if hit.get("centerline_angle_deg") is not None:
+        edge_attrs["centerline_angle_deg"] = float(hit["centerline_angle_deg"])
+    graph.add_edge(source_id, cid, **edge_attrs)
     graph.nodes[source_id]["attach_status"] = "attached"
     graph.nodes[source_id]["attached_centerline_id"] = cid
+    if hit.get("angle_diff_deg") is not None:
+        graph.nodes[source_id]["angle_diff_deg"] = float(hit["angle_diff_deg"])
     return hit
 
 
@@ -158,7 +178,7 @@ def build_structure_graph_with_texts(
     )
 
     attached = {"控制点": 0, "钻孔": 0, ATTACH_KIND_CORRIDOR_NAME: 0}
-    skipped = {"beyond_threshold": 0, "missing_xy": 0}
+    skipped = {"beyond_threshold": 0, "missing_xy": 0, "no_oriented_centerline": 0}
 
     cluster_nodes = [
         (str(nid), data)
@@ -225,10 +245,30 @@ def build_structure_graph_with_texts(
         )
         px = float(data["x"])
         py = float(data["y"])
-        hit = _try_attach(graph, nid, px, py, centerlines, threshold)
+        rot = data.get("rotation")
+        orient_tol = (
+            float(cfg.attach_orientation_tol_deg)
+            if cfg.attach_corridor_name_require_orientation and rot is not None
+            else None
+        )
+        hit = _try_attach(
+            graph,
+            nid,
+            px,
+            py,
+            centerlines,
+            threshold,
+            text_rotation_deg=float(rot) if rot is not None else None,
+            orientation_tol_deg=orient_tol,
+        )
         if hit is None:
-            if graph.nodes[nid].get("attach_status") == "beyond_threshold":
+            status = graph.nodes[nid].get("attach_status")
+            if status == "beyond_threshold":
                 skipped["beyond_threshold"] += 1
+            elif status == "no_oriented_centerline":
+                skipped["no_oriented_centerline"] = (
+                    skipped.get("no_oriented_centerline", 0) + 1
+                )
         else:
             attached[ATTACH_KIND_CORRIDOR_NAME] += 1
 

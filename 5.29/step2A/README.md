@@ -77,9 +77,9 @@ step2A/
 ### 0. 一键顺序执行（PowerShell）
 
 ```powershell
-$stem = "2026.1-1part-巷道"
+$stem = "2026.1-1-cleaned-巷道"
 
-python step2A/run_init_graph.py --geo "2026.1-1part-巷道.json" --stem $stem
+python step2A/run_init_graph.py --geo "test_input\2026.1-1-cleaned-巷道.json" --stem $stem
 python step2A/square_bend.py --stem $stem
 python step2A/arc_bend_detect.py --stem $stem
 python step2A/arc_normalize.py --stem $stem

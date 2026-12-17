@@ -73,8 +73,8 @@ class Step1aConfig:
     bind_learn_probe_norm: float = 12.0
     bind_distance_percentile: float = 90.0
     #XJH系列：6，4；2026系列：3，2
-    bind_id_value_cap_norm: float = 3.0
-    bind_value_value_cap_norm: float = 2.0
+    bind_id_value_cap_norm: float = 6.0
+    bind_value_value_cap_norm: float = 4.0
     # 绑定组距离置信度：相对本图推断半径 R
     # 一阶 [0, tier1_ratio*R] 正常衰减；二阶 (tier1, R] 再乘 tier2_factor
     bind_tier1_ratio: float = 0.7

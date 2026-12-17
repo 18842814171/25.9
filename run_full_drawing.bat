@@ -117,6 +117,18 @@ set "S714_1=%OUT%\714-stage1"
 set "S714_2=%OUT%\714-stage2"
 set "STRUCTURE_PKL=%S529_4%\%STEM%_structure_graph.pkl"
 set "TEXTS_PKL=%S714_1%\%STEM%-structure_graph_with_texts.pkl"
+set "EXPORT_CFG=%CODE_ROOT%%STEM%\config.json"
+if not exist "%EXPORT_CFG%" (
+  for %%I in ("%REL%") do set "REL_CFG_DIR=%%~dpI"
+  set "EXPORT_CFG=!REL_CFG_DIR!config.json"
+  if /I not "!REL_CFG_DIR:~1,1!"==":" set "EXPORT_CFG=!CODE_ROOT!!REL_CFG_DIR!config.json"
+)
+if not exist "%EXPORT_CFG%" (
+  echo Missing export config for stage2: %EXPORT_CFG%
+  echo Place config.json beside the drawing folder, e.g. %CODE_ROOT%%STEM%\config.json
+  exit /b 1
+)
+echo Using export config: %EXPORT_CFG%
 
 mkdir "%S2A_RAW%" 2>nul
 mkdir "%S2A_OUT%" 2>nul
@@ -183,7 +195,7 @@ if errorlevel 1 exit /b 1
 python step1b\0_structure_graph_with_texts.py --stem=%STEM% --structure-pkl "%STRUCTURE_PKL%" --step1a-output-dir "%S714_1%" --output-dir "%S714_1%"
 if errorlevel 1 exit /b 1
 
-python stage2\0_facility_primitives_graph.py --stem=%STEM% --facility-json "%FACILITY_JSON%" --output-dir "%S714_2%"
+python stage2\0_facility_primitives_graph.py --stem=%STEM% --export-cfg "%EXPORT_CFG%" --facility-json "%FACILITY_JSON%" --output-dir "%S714_2%"
 if errorlevel 1 exit /b 1
 python stage2\2_build_facility_graph.py --stem=%STEM% --output-dir "%S714_2%"
 if errorlevel 1 exit /b 1

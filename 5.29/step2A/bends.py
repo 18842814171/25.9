@@ -1,8 +1,9 @@
+# -*- coding: gbk -*-
 """
 Step 2A bend detection and arc line normalization.
 
-square_bend: record square corners only â€” no geometry rewrite.
-arc_bend_detect: classify ARC as fillet or unknown â€” no geometry rewrite.
+square_bend: record square corners only â€? no geometry rewrite.
+arc_bend_detect: classify ARC as fillet or unknown â€? no geometry rewrite.
 arc_normalize: clip adjacent LINE endpoints for confirmed fillets.
 """
 
@@ -349,6 +350,62 @@ def _confidence_from_signals(signals: dict[str, float]) -> float:
   return total / weight_sum if weight_sum > 0.0 else 0.0
 
 
+STATUS_ROADWAY_FILLET = "ÏïµÀÔ²½Ç"
+STATUS_REFUGE = "¶ã±ÜíÏ"
+
+
+def _arc_center_radius(
+  seg: dict[str, Any],
+  prim: dict[str, Any] | None,
+) -> tuple[np.ndarray, float] | None:
+  attrs = (prim or {}).get("attributes") or {}
+  radius = seg.get("radius")
+  if radius is None:
+    radius = attrs.get("radius")
+  center = attrs.get("center")
+  if radius is None or center is None or len(center) < 2:
+    return None
+  return np.asarray(center, dtype=float)[:2], float(radius)
+
+
+def screen_roadway_fillet_arcs(
+  info: list[dict[str, Any]],
+  prim_by_handle: dict[str, dict[str, Any]],
+  scale: DrawingScale,
+  cfg: BendLayerConfig,
+) -> dict[str, str]:
+  """
+  ´ó°ë¾¶ÇÒÄÚÍâ³É¶ÔµÄ»¡ ¡ú ÏïµÀÔ²½Ç¡£
+
+  ·µ»Ø arc_handle ¡ú Åä¶Ô»¡ handle¡£Î´³öÏÖÔÚ½á¹ûÖĞµÄ»¡°´¶ã±ÜíÏ´¦Àí¡£
+  """
+  radius_floor = float(scale.p75_arc_radius) * cfg.roadway_radius_p75_scale
+  large: list[tuple[str, np.ndarray, float]] = []
+  for seg in info:
+    if str(seg.get("type", "")).lower() != "arc":
+      continue
+    handle = str(seg["handle"])
+    geo = _arc_center_radius(seg, prim_by_handle.get(handle))
+    if geo is None:
+      continue
+    center, radius = geo
+    if radius <= radius_floor:
+      continue
+    large.append((handle, center, radius))
+
+  partners: dict[str, str] = {}
+  for i, (ha, ca, ra) in enumerate(large):
+    for hb, cb, rb in large[i + 1:]:
+      smaller = min(ra, rb)
+      if abs(ra - rb) < smaller * cfg.roadway_pair_gap_scale:
+        continue
+      if float(np.linalg.norm(ca - cb)) > smaller * cfg.roadway_pair_center_scale:
+        continue
+      partners.setdefault(ha, hb)
+      partners.setdefault(hb, ha)
+  return partners
+
+
 def detect_arc_bends(
   graph: Any,
   primitives: list[dict[str, Any]],
@@ -359,13 +416,14 @@ def detect_arc_bends(
   """
   Classify each ARC as fillet (high confidence) or unknown.
 
-  Detection only â€” no geometry rewrite.
+  Detection only â€? no geometry rewrite.
   """
   cfg = cfg or BendLayerConfig()
   info = info_list_from_endpoint_graph(graph)
   prim_by_handle = {str(p["handle"]): p for p in primitives}
   _attach_arc_radius(info, prim_by_handle)
   cfg, scale = resolve_bend_config(info, cfg, prim_by_handle=prim_by_handle)
+  roadway_partners = screen_roadway_fillet_arcs(info, prim_by_handle, scale, cfg)
 
   records: list[dict[str, Any]] = []
   for arc_i, seg in enumerate(info):
@@ -373,16 +431,24 @@ def detect_arc_bends(
       continue
     arc_handle = str(seg["handle"])
     base: dict[str, Any] = {"arc_handle": arc_handle}
+    # Paired large arcs = roadway corners: keep geometry, do not clip.
+    if arc_handle in roadway_partners:
+      records.append({
+        **base,
+        "status": STATUS_ROADWAY_FILLET,
+        "pair_handle": roadway_partners[arc_handle],
+        "confidence": 0.0,
+      })
+      continue
+
+    # Unpaired / small arcs = refuge connections: score for right-angle clip.
+    base["status"] = STATUS_REFUGE
 
     pair = _best_line_pair_at_arc(
       arc_i, info, graph, cfg,
     )
     if pair is None:
-      records.append({
-        **base,
-        "status": "unknown",
-        "confidence": 0.0,
-      })
+      records.append({**base, "confidence": 0.0})
       continue
 
     la, lb = pair
@@ -390,7 +456,6 @@ def detect_arc_bends(
     if intersection is None:
       records.append({
         **base,
-        "status": "unknown",
         "confidence": 0.0,
         "line1": str(info[la]["handle"]),
         "line2": str(info[lb]["handle"]),
@@ -401,7 +466,6 @@ def detect_arc_bends(
     if not _fillet_tangent_plausible(la, lb, arc_i, info, ix, cfg):
       records.append({
         **base,
-        "status": "unknown",
         "confidence": 0.0,
         "line1": str(info[la]["handle"]),
         "line2": str(info[lb]["handle"]),
@@ -410,19 +474,14 @@ def detect_arc_bends(
 
     signals = _fillet_signal_scores(la, lb, arc_i, info, graph, ix, cfg)
     confidence = _confidence_from_signals(signals)
-    row: dict[str, Any] = {
+    records.append({
       **base,
       "confidence": round(confidence, 4),
       "bend_point": [float(ix[0]), float(ix[1])],
       "line1": str(info[la]["handle"]),
       "line2": str(info[lb]["handle"]),
       "signals": {k: round(v, 4) for k, v in signals.items()},
-    }
-    if confidence >= fillet_threshold:
-      row["status"] = "fillet"
-    else:
-      row["status"] = "unknown"
-    records.append(row)
+    })
 
   return records, scale
 
@@ -432,7 +491,7 @@ def _arc_records_to_bend_markers(
 ) -> list[dict[str, Any]]:
   markers: list[dict[str, Any]] = []
   for rec in arc_records:
-    if rec.get("status") != "fillet":
+    if rec.get("status") != STATUS_REFUGE:
       continue
     bp = rec.get("bend_point")
     if not bp:
@@ -457,9 +516,10 @@ def normalize_arcs_from_detect(
   fillet_threshold: float = DEFAULT_FILLET_CONFIDENCE,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
   """
-  Apply geometry clips for fillet ARCs already classified by ``detect_arc_bends``.
+  Clip adjacent LINE endpoints for refuge-connection ARCs from detect.
 
-  Returns ``(arc_line_normalize, unmodified_elements)``.
+  Roadway corner ARCs are left unchanged. Returns
+  ``(arc_line_normalize, unmodified_elements)``.
   """
   cfg = cfg or BendLayerConfig()
   info = info_list_from_endpoint_graph(graph)
@@ -472,7 +532,7 @@ def normalize_arcs_from_detect(
   consumed_arcs: set[str] = set()
 
   for rec in arc_records:
-    if rec.get("status") != "fillet":
+    if rec.get("status") != STATUS_REFUGE:
       continue
     if float(rec.get("confidence", 0.0)) < fillet_threshold:
       continue

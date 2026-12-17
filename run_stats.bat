@@ -10,14 +10,17 @@ rem Usage:
 rem   run_stats.bat --src 2026.1-1
 rem   run_stats.bat --src 2026.1-2\2026.1-2
 rem   run_stats.bat --src 2026.1-1 --output-root D:\out
+rem   run_stats.bat --src 2026.1-1-cleaned --cfg 2026.1-1\config.json
 rem
 rem --src = full-drawing path (relative to code root); stem = basename.
+rem --cfg = export config JSON; default {CODE_ROOT}{FULL_STEM}\config.json
 rem Scans test_input\*.dxf, skips full DXF; Python gets --stem=<name>.
 
 set "CODE_ROOT=%~dp0"
 set "TEST_INPUT=%CODE_ROOT%test_input"
 set "SRC="
 set "OUTPUT_ROOT="
+set "CFG="
 
 :parse_args
 if "%~1"=="" goto args_done
@@ -41,16 +44,37 @@ if /I "%~1"=="--output-root" (
   shift
   goto parse_args
 )
+if /I "%~1"=="--cfg" (
+  if "%~2"=="" (
+    echo Missing value for --cfg
+    exit /b 1
+  )
+  set "CFG=%~2"
+  shift
+  shift
+  goto parse_args
+)
+if /I "%~1"=="--config" (
+  if "%~2"=="" (
+    echo Missing value for --config
+    exit /b 1
+  )
+  set "CFG=%~2"
+  shift
+  shift
+  goto parse_args
+)
 echo Unknown argument: %~1
-echo Usage: run_stats.bat --src ^<path^> [--output-root DIR]
+echo Usage: run_stats.bat --src ^<path^> [--cfg FILE] [--output-root DIR]
 echo Prerequisite: run_full_drawing.bat --src ^<path^>
 echo Example: run_stats.bat --src 2026.1-1
 echo Example: run_stats.bat --src 2026.1-2\2026.1-2
+echo Example: run_stats.bat --src 2026.1-1-cleaned --cfg 2026.1-1\config.json
 exit /b 1
 
 :args_done
 if not defined SRC (
-  echo Usage: run_stats.bat --src ^<path^> [--output-root DIR]
+  echo Usage: run_stats.bat --src ^<path^> [--cfg FILE] [--output-root DIR]
   echo Prerequisite: run_full_drawing.bat --src ^<path^>
   echo Example: run_stats.bat --src 2026.1-1
   exit /b 1
@@ -73,14 +97,28 @@ if "%OUTPUT_ROOT%"=="" (
 )
 
 set "RULES_JSON=%FULL_OUT%\714-stage1\%FULL_STEM%-retrieval_rules.json"
+if defined CFG (
+  set "EXPORT_CFG=%CFG%"
+  if not "!EXPORT_CFG:~1,1!"==":" if not "!EXPORT_CFG:~0,1!"=="\" if not "!EXPORT_CFG:~0,1!"=="/" (
+    set "EXPORT_CFG=%CODE_ROOT%!EXPORT_CFG!"
+  )
+) else (
+  set "EXPORT_CFG=%CODE_ROOT%%FULL_STEM%\config.json"
+)
 
 if not exist "%RULES_JSON%" (
   echo Missing retrieval rules: %RULES_JSON%
   echo Run first: run_full_drawing.bat --src %SRC%
   exit /b 1
 )
+if not exist "%EXPORT_CFG%" (
+  echo Missing export config: %EXPORT_CFG%
+  echo Pass --cfg ^<path^> or place config at %CODE_ROOT%%FULL_STEM%\config.json
+  exit /b 1
+)
 
 echo Using full-drawing rules:     %RULES_JSON%
+echo Using export config:          %EXPORT_CFG%
 
 set "COUNT=0"
 for %%F in ("%TEST_INPUT%\*.dxf") do (
@@ -205,7 +243,7 @@ if errorlevel 1 exit /b 1
 python step1b\1_visualize.py --stem=%STEM% --output-dir "%S714_1%"
 if errorlevel 1 exit /b 1
 
-python stage2\0_facility_primitives_graph.py --stem=%STEM% --facility-json "%FACILITY_JSON%" --output-dir "%S714_2%"
+python stage2\0_facility_primitives_graph.py --stem=%STEM% --export-cfg "%EXPORT_CFG%" --facility-json "%FACILITY_JSON%" --output-dir "%S714_2%"
 if errorlevel 1 exit /b 1
 python stage2\2_build_facility_graph.py --stem=%STEM% --output-dir "%S714_2%"
 if errorlevel 1 exit /b 1

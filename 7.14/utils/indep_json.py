@@ -71,7 +71,7 @@ def json_indep_hatch(entity,attributes):
     attributes['num_boundary_paths'] = len(entity.paths) if hasattr(entity, 'paths') and entity.paths else 0
     #attributes['scale'] = entity.dxf.scale
     #attributes['angle'] = entity.dxf.angle
-    # 边界折点，供设施核对图绘制（与 5.29 字段并存，不改既有键）
+    # 边界折点，供设施核对图绘制（�? 5.29 字段并存，不改既有键�?
     path_points: list[list[float]] = []
     try:
         for path in entity.paths:
@@ -156,11 +156,13 @@ def json_indep_text(entity,attributes):
     return attributes
 
 def json_indep_mtext(entity,attributes):
-    # 导出可见纯文本，避免把 \f/\H 等 MTEXT 格式码带进下游匹配
+    # 导出可见纯文本，避免�? \f/\H �? MTEXT 格式码带进下游匹�?
     attributes['text'] = plain_mtext(entity)
     attributes['insert_point'] = list(entity.dxf.insert.xyz)
     attributes['char_height'] = entity.dxf.char_height
-    attributes['rotation'] = entity.dxf.rotation
+    # group code 50 often missing; vertical MTEXT uses text_direction (11) via get_rotation()
+    getter = getattr(entity, "get_rotation", None)
+    attributes['rotation'] = float(getter()) if callable(getter) else float(entity.dxf.rotation or 0.0)
     return attributes
     
 def filtered_entities_json_no_layer_or_group(filtered_entities,doc=None,desired_linetypes=None,desired_layers=None):
@@ -253,7 +255,7 @@ def filtered_entities_json_no_layer_or_group(filtered_entities,doc=None,desired_
 def exec():
     # Export to JSON
     dxf_file_path = r"D:\大创\25.9\代码\sepview-8\front.dxf"
-    #window_corners = ((583500, 658300), (586000, 654300))  # 右上角
+    #window_corners = ((583500, 658300), (586000, 654300))  # 右上�?
     desired_types='LINE'
 
     filtered_msp = filter_msp(dxf_file_path,desired_types)# Select all entities in window (bbox_inside handles iteration safely)

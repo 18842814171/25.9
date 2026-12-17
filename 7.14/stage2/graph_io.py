@@ -39,7 +39,7 @@ def _node_kind_counts(graph: nx.Graph) -> dict[str, int]:
         elif data.get("node_type") == "structure":
             counts["structure"] += 1
         elif data.get("node_kind") == "facility":
-            counts[f"facility:{data.get('facility_type') or 'other'}"] += 1
+            counts["facility"] += 1
         elif data.get("node_kind") == "primitive":
             counts[f"primitive:{data.get('entity_type') or 'other'}"] += 1
         elif data.get("node_kind") == "cluster":
@@ -61,18 +61,16 @@ def graph_to_readable_dict(graph: nx.Graph) -> dict[str, Any]:
             jsonable(
                 {
                     "id": str(nid),
-                    "facility_type": data.get("facility_type"),
                     "x": data.get("x"),
                     "y": data.get("y"),
                     "member_ids": data.get("member_ids"),
                     "block_names": data.get("block_names"),
-                    "confidence": data.get("confidence"),
                     "attach_status": data.get("attach_status"),
                     "attached_centerline_id": data.get("attached_centerline_id"),
                 }
             )
         )
-    facilities.sort(key=lambda row: (str(row.get("facility_type")), str(row.get("id"))))
+    facilities.sort(key=lambda row: str(row.get("id")))
     return {
         "graph": jsonable(dict(graph.graph)),
         "summary": {

@@ -1,11 +1,12 @@
+# -*- coding: gbk -*-
 """
 Step 2A arc normalization CLI.
 
 Reads arc_bend.json from arc_bend_detect; clips geometry for high-confidence fillets.
 
 Example:
-  python step2A/arc_bend_detect.py --stem part2-å··é“
-  python step2A/arc_normalize.py --stem part2-å··é“
+  python step2A/arc_bend_detect.py --stem part2-ÏïµÀ
+  python step2A/arc_normalize.py --stem part2-ÏïµÀ
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from step2A.bend_layer import BendLayerConfig
 from stage2.io import load_graph, load_json, save_json
 from step2A.bends import (
   DEFAULT_FILLET_CONFIDENCE,
+  STATUS_REFUGE,
   arc_line_normalize_to_json,
   normalize_arcs_from_detect,
   unmodified_elements_to_json,
@@ -71,7 +73,7 @@ def export_arc_normalize(
     raise ValueError(f"Expected list JSON in {geo_path}")
 
   bend_doc = load_json(bend_path)
-  # å›¾ä¸­æ—  ARC / æœªæ£€å‡ºåœ†è§’æ—¶ arcs ä¸ºç©ºï¼ŒæŒ‰ 0 å¤„ç†ï¼Œä¸ä¸­æ–­æµæ°´çº¿ã€‚
+  # Í¼ÖÐ? ARC / Î´¼ì³öÔ²½ÇÊ± arcs Îª¿Õ£¬°´ 0 ´¦Àí£¬²»ÖÐ¶ÏÁ÷Ë®Ïß?
   arc_records = list(bend_doc.get("arcs") or [])
 
   cfg = cfg or BendLayerConfig()
@@ -91,7 +93,7 @@ def export_arc_normalize(
 
   n_clip = sum(
     1 for r in arc_records
-    if r.get("status") == "fillet"
+    if r.get("status") == STATUS_REFUGE
     and float(r.get("confidence", 0.0)) >= fillet_threshold
     and float(r.get("signals", {}).get("clip_ok", 0.0)) >= 1.0
   )
@@ -113,7 +115,7 @@ def main() -> None:
 
   defaults = CorridorPipelineConfig()
   parser = argparse.ArgumentParser(
-    description="Step 2A: arc_bend.json â†’ arc_line_normalize + unmodified_elements",
+    description="Step 2A: arc_bend.json ? arc_line_normalize + unmodified_elements",
   )
   parser.add_argument("--stem", required=True, help="Dataset stem matching init-graph")
   parser.add_argument("--raw", type=Path, default=None, help="Raw directory (default: step2A/raw/)")
@@ -147,7 +149,7 @@ def main() -> None:
   print(f"[step2A/arc_normalize] clipped_lines={len(result['arc_lines'])}")
   print(f"[step2A/arc_normalize] unmodified={len(result['unmodified'])}")
   for key, path in result["paths"].items():
-    print(f"[step2A/arc_normalize] â†’ {path}")
+    print(f"[step2A/arc_normalize] ? {path}")
 
 
 if __name__ == "__main__":

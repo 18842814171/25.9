@@ -1,3 +1,4 @@
+# -*- coding: gbk -*-
 """Step 2A overview PNG: normalized LINE segments + bend markers."""
 
 from __future__ import annotations
@@ -7,6 +8,9 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+
+from step2A.bends import STATUS_REFUGE
+from step2A.normalized_geometry import _expand_arc
 
 LINE_COLOR = "#1f77b4"
 FILLET_MARKER_COLOR = "#d62728"
@@ -42,7 +46,7 @@ def _load_bends(doc: dict[str, Any] | None) -> list[dict[str, Any]]:
     return list(doc["bends"])
   markers: list[dict[str, Any]] = []
   for row in doc.get("arcs") or []:
-    if row.get("status") != "fillet":
+    if row.get("status") != STATUS_REFUGE:
       continue
     bp = row.get("bend_point")
     if not bp:
@@ -80,13 +84,20 @@ def visualize_step2a_overall(
   line_count = 0
 
   for row in normalized_geometry_doc.get("elements") or []:
-    if str(row.get("type", "")).upper() != "LINE":
-      continue
-    eps = _seg_endpoints(row)
-    if eps is None:
-      continue
-    _draw_segment(ax, eps[0], eps[1], color=LINE_COLOR, lw=0.8, bounds=segment_bounds)
-    line_count += 1
+    typ = str(row.get("type", "")).upper()
+    if typ == "LINE":
+      eps = _seg_endpoints(row)
+      if eps is None:
+        continue
+      _draw_segment(ax, eps[0], eps[1], color=LINE_COLOR, lw=0.8, bounds=segment_bounds)
+      line_count += 1
+    elif typ == "ARC":
+      for seg in _expand_arc(row):
+        eps = _seg_endpoints(seg)
+        if eps is None:
+          continue
+        _draw_segment(ax, eps[0], eps[1], color=LINE_COLOR, lw=0.8, bounds=segment_bounds)
+      line_count += 1
 
   n_fillet = 0
   n_square = 0

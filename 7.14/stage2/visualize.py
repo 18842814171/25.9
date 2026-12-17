@@ -9,17 +9,33 @@ from pathlib import Path
 
 import networkx as nx
 
-_ROOT = Path(__file__).resolve().parents[1]
+_DIR = Path(__file__).resolve().parent
+_ROOT = _DIR.parent
+# Prefer stage2/ for local config (Stage2Config); keep 7.14 root for utils.*.
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
+if str(_DIR) not in sys.path:
+    sys.path.insert(0, str(_DIR))
 
 from utils.plot_font import setup_cjk_font
 
 from config import Stage2Config
 
 
-def _facility_color(_ftype: str, cfg: Stage2Config) -> str:
+def _facility_color(cfg: Stage2Config) -> str:
     return cfg.color_facility_default
+
+
+def _facility_legend_handle(cfg: Stage2Config):
+    from matplotlib.lines import Line2D
+
+    return Line2D(
+        [0],
+        [0],
+        color=_facility_color(cfg),
+        lw=2.5,
+        label="设施",
+    )
 
 
 def _percentile_sorted(values: list[float], pct: float) -> float:
@@ -325,36 +341,18 @@ def draw_primitive_geometry(
     return False
 
 
-def _facility_legend_handles(legend_types: set[str], cfg: Stage2Config):
-    from matplotlib.lines import Line2D
-
-    handles = []
-    for t in sorted(legend_types):
-        handles.append(
-            Line2D(
-                [0],
-                [0],
-                color=_facility_color(t, cfg),
-                lw=2.5,
-                label=t,
-            )
-        )
-    return handles
-
-
 def _draw_facilities_as_geometry(
     ax,
     graph: nx.Graph,
     cfg: Stage2Config,
-) -> set[str]:
+) -> bool:
     """Draw facility member strokes/hatches; small centroid only when no geometry."""
-    legend_types: set[str] = set()
-    for fid, fdata in graph.nodes(data=True):
+    has_facility = False
+    color = _facility_color(cfg)
+    for _, fdata in graph.nodes(data=True):
         if fdata.get("node_kind") != "facility":
             continue
-        ftype = str(fdata.get("facility_type") or "通风设施")
-        legend_types.add(ftype)
-        color = _facility_color(ftype, cfg)
+        has_facility = True
         drew = False
         for mid in fdata.get("member_ids") or []:
             mid_s = str(mid)
@@ -380,7 +378,7 @@ def _draw_facilities_as_geometry(
                 edgecolors="k",
                 linewidths=0.3,
             )
-    return legend_types
+    return has_facility
 
 
 def draw_facility_graph(
@@ -544,7 +542,7 @@ def _draw_text_annotations(ax, graph: nx.Graph, cfg: Stage2Config) -> dict[str, 
                     linewidth=0.4,
                     linestyle=":",
                     alpha=0.55,
-                    zorder=2,
+                    zorder=4,
                 )
                 drawn_cluster_member_texts.add(mid_s)
             continue
@@ -593,6 +591,32 @@ def _draw_text_annotations(ax, graph: nx.Graph, cfg: Stage2Config) -> dict[str, 
             )
             ax.plot(x, y, "o", color=color, markersize=3, zorder=3)
     return flags
+
+
+def _draw_attachment_edges(ax, graph: nx.Graph, cfg: Stage2Config) -> bool:
+    """Draw on-centerline attachment edges above facility geometry (step1b parity)."""
+    has_attach = False
+    for u, v, edata in graph.edges(data=True):
+        if edata.get("edge_kind") != "on-centerline":
+            continue
+        src = u
+        if graph.nodes[u].get("node_type") == "centerline":
+            src = v
+        sdata = graph.nodes[src]
+        sx, sy = sdata.get("x"), sdata.get("y")
+        fx, fy = edata.get("foot_x"), edata.get("foot_y")
+        if sx is None or sy is None or fx is None or fy is None:
+            continue
+        has_attach = True
+        ax.plot(
+            [sx, fx],
+            [sy, fy],
+            color=cfg.color_attach_edge,
+            linewidth=cfg.attach_edge_linewidth,
+            linestyle="--",
+            zorder=4,
+        )
+    return has_attach
 
 
 def draw_structure_graph_with_facilities(
@@ -653,34 +677,9 @@ def draw_structure_graph_with_facilities(
             zorder=0,
         )
 
-    has_attach = False
-    for u, v, edata in graph.edges(data=True):
-        if edata.get("edge_kind") != "on-centerline":
-            continue
-        src = u
-        if graph.nodes[u].get("node_type") == "centerline":
-            src = v
-        # 设施 / 控制点组 / 钻孔组 / 巷道名称 → 中心线 的关联边都画出来
-        sdata = graph.nodes[src]
-        kind = str(sdata.get("node_kind") or "")
-        if kind not in {"facility", "cluster"} and sdata.get("attach_kind") != "巷道名称":
-            continue
-        sx, sy = sdata.get("x"), sdata.get("y")
-        fx, fy = edata.get("foot_x"), edata.get("foot_y")
-        if sx is None or sy is None or fx is None or fy is None:
-            continue
-        has_attach = True
-        ax.plot(
-            [sx, fx],
-            [sy, fy],
-            color=cfg.color_attach_edge,
-            linewidth=cfg.attach_edge_linewidth,
-            linestyle="--",
-            zorder=2,
-        )
-
+    has_facility = _draw_facilities_as_geometry(ax, graph, cfg)
+    has_attach = _draw_attachment_edges(ax, graph, cfg)
     text_flags = _draw_text_annotations(ax, graph, cfg)
-    legend_types = _draw_facilities_as_geometry(ax, graph, cfg)
 
     handles = []
     if corridors:
@@ -746,7 +745,8 @@ def draw_structure_graph_with_facilities(
                 label="关联边",
             )
         )
-    handles.extend(_facility_legend_handles(legend_types, cfg))
+    if has_facility:
+        handles.append(_facility_legend_handle(cfg))
     if handles:
         ax.legend(handles=handles, loc="upper right", fontsize=8, framealpha=0.9)
 

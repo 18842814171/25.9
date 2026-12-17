@@ -140,8 +140,9 @@ def json_indep_mtext(entity,attributes):
     attributes['text'] = entity.text
     attributes['insert_point'] = list(entity.dxf.insert.xyz)
     attributes['char_height'] = entity.dxf.char_height
-    attributes['rotation'] = entity.dxf.rotation
-     
+    # group code 50 often missing; vertical MTEXT uses text_direction (11) via get_rotation()
+    getter = getattr(entity, "get_rotation", None)
+    attributes['rotation'] = float(getter()) if callable(getter) else float(entity.dxf.rotation or 0.0)
     return attributes
     
 def filtered_entities_json_no_layer_or_group(filtered_entities,doc=None,desired_linetypes=None,desired_layers=None):
@@ -234,7 +235,7 @@ def filtered_entities_json_no_layer_or_group(filtered_entities,doc=None,desired_
 def exec():
     # Export to JSON
     dxf_file_path = r"D:\大创\25.9\代码\sepview-8\front.dxf"
-    #window_corners = ((583500, 658300), (586000, 654300))  # 右上角
+    #window_corners = ((583500, 658300), (586000, 654300))  # 右上�?
     desired_types='LINE'
 
     filtered_msp = filter_msp(dxf_file_path,desired_types)# Select all entities in window (bbox_inside handles iteration safely)

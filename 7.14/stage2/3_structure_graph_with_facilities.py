@@ -19,8 +19,10 @@ if str(_DIR) not in sys.path:
 from build_attach import build_structure_graph_with_facilities
 from config import (
     Stage2Config,
+    add_stage2_cli_args,
     corridor_json,
     facility_graph_pkl,
+    resolve_stage2_config,
     structure_graph_with_facilities_json,
     structure_graph_with_facilities_pkl,
     structure_graph_with_facilities_png,
@@ -28,14 +30,12 @@ from config import (
 from graph_io import load_graph, save_graph
 from visualize import draw_structure_graph_with_facilities, load_corridor_entities
 
-CFG = Stage2Config()
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Attach facilities onto structure_graph_with_texts and draw check PNG"
     )
-    parser.add_argument("--stem", type=str, default=CFG.default_stem)
+    add_stage2_cli_args(parser)
     parser.add_argument(
         "--structure-pkl",
         type=str,
@@ -90,7 +90,11 @@ def main() -> None:
 
     structure = load_graph(struct_path)
     facilities = load_graph(fac_path)
-    fused = build_structure_graph_with_facilities(structure, facilities, CFG)
+    cfg = resolve_stage2_config(
+        export_cfg=args.export_cfg or None,
+        graph_meta=facilities.graph,
+    )
+    fused = build_structure_graph_with_facilities(structure, facilities, cfg)
     fused.graph["stem"] = args.stem
     fused.graph["source_structure_pkl"] = str(struct_path)
     fused.graph["source_facility_pkl"] = str(fac_path)
@@ -113,7 +117,7 @@ def main() -> None:
     corridors = None
     corr_path = corridor_json(
         args.stem,
-        CFG,
+        cfg,
         base_dir=in_dir,
         path=args.corridor_json or None,
     )
@@ -124,7 +128,7 @@ def main() -> None:
         print(f"corridor skipped (not found): {corr_path}")
 
     out_png = structure_graph_with_facilities_png(args.stem, out)
-    draw_structure_graph_with_facilities(fused, out_png, CFG, corridors=corridors)
+    draw_structure_graph_with_facilities(fused, out_png, cfg, corridors=corridors)
     print(f"structure_png: {out_png}")
 
 

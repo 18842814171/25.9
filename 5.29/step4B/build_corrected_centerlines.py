@@ -2,8 +2,8 @@
 Step 4B: complete corridor centerlines and build tunnel logical graph.
 
 Prerequisites:
-  python step3B/fix_centerlines.py --stem {图名}
-  python step4A/classify_attached_regions.py --stem {图名}
+  python step3B/fix_centerlines.py --stem $stem
+  python step4A/classify_attached_regions.py --stem $stem
 """
 
 from __future__ import annotations
@@ -119,18 +119,24 @@ def build_corrected_centerlines_artifacts(
 
   if vis:
     roles = tunnel_graph.graph.get("role_counts") or {}
+    wall_n = sum(
+      1 for _, d in semantic_graph.nodes(data=True)
+      if str(d.get("node_type", "")) == "wall"
+    )
     struct_png = structure_graph_png(stem, out, label=label)
     visualize_structure_graph(
       tunnel_graph,
       struct_png,
+      walls_graph=semantic_graph,
       label=label,
       title=(
         "Step 4B structure graph"
-        f"{' (labeled)' if label else ''} — "
+        f"{' (labeled)' if label else ''} - "
         f"Corr={roles.get('corridor', 0)} "
         f"Aux={roles.get('auxiliary', 0)} "
         f"Ch={roles.get('niche', 0)} "
-        f"Unc={roles.get('unclassified', 0)}"
+        f"Unc={roles.get('unclassified', 0)} "
+        f"Wall={wall_n}"
       ),
     )
     paths["structure_graph_png"] = struct_png
@@ -197,7 +203,7 @@ def main() -> None:
   )
   for key, path in result["paths"].items():
     if path is not None:
-      print(f"[step4B/structure_graph] → {path}")
+      print(f"[step4B/structure_graph] {path}")
 
 
 if __name__ == "__main__":

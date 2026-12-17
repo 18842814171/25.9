@@ -12,19 +12,18 @@ if str(_DIR) not in sys.path:
 
 from cluster_facilities import build_facility_graph
 from config import (
-    Stage2Config,
+    add_stage2_cli_args,
     facility_graph_json,
     facility_graph_pkl,
     facility_primitives_graph_pkl,
+    resolve_stage2_config,
 )
 from graph_io import load_graph, save_graph
-
-CFG = Stage2Config()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cluster facilities into instances")
-    parser.add_argument("--stem", type=str, default=CFG.default_stem)
+    add_stage2_cli_args(parser)
     parser.add_argument(
         "--output-dir",
         type=str,
@@ -45,7 +44,11 @@ def main() -> None:
         if args.primitives_pkl
         else facility_primitives_graph_pkl(args.stem, out)
     )
-    graph = build_facility_graph(primitives, CFG)
+    cfg = resolve_stage2_config(
+        export_cfg=args.export_cfg or None,
+        graph_meta=primitives.graph,
+    )
+    graph = build_facility_graph(primitives, cfg)
 
     out_pkl = facility_graph_pkl(args.stem, out)
     out_json = facility_graph_json(args.stem, out)
@@ -53,9 +56,9 @@ def main() -> None:
 
     summary = graph.graph.get("facility_summary") or {}
     print(f"stem: {args.stem}")
+    print(f"facility_layers: {cfg.facility_layers}")
     print(f"output: {out_pkl}")
     print(f"facilities: {summary.get('facility_count')}")
-    print(f"by_type: {summary.get('by_type')}")
 
 
 if __name__ == "__main__":

@@ -51,26 +51,20 @@ def build_structure_graph_with_facilities(
         attach_distance_fallback=cfg.attach_distance_fallback,
     )
 
-    attached: dict[str, int] = {}
+    attached = 0
     skipped = {"beyond_threshold": 0, "missing_xy": 0, "id_collision": 0}
 
     for fid, fdata in facility_nodes:
         if fid in graph:
             skipped["id_collision"] += 1
             continue
-        facility_type = str(fdata.get("facility_type") or "通风设施")
         graph.add_node(
             fid,
             node_kind="facility",
-            facility_type=facility_type,
-            confidence=fdata.get("confidence"),
             member_ids=list(fdata.get("member_ids") or []),
             block_names=list(fdata.get("block_names") or []),
             x=fdata.get("x"),
             y=fdata.get("y"),
-            label_text=facility_type,
-            text=facility_type,
-            attach_kind=facility_type,
         )
 
         for mid in fdata.get("member_ids") or []:
@@ -98,7 +92,6 @@ def build_structure_graph_with_facilities(
                 arc_start_angle=pdata.get("arc_start_angle"),
                 arc_end_angle=pdata.get("arc_end_angle"),
                 facility_id=fid,
-                facility_type=facility_type,
             )
             graph.add_edge(fid, mid_s, edge_kind=EDGE_MEMBER, edge_kinds=[EDGE_MEMBER])
 
@@ -129,7 +122,7 @@ def build_structure_graph_with_facilities(
         )
         graph.nodes[fid]["attach_status"] = "attached"
         graph.nodes[fid]["attached_centerline_id"] = cid
-        attached[facility_type] = attached.get(facility_type, 0) + 1
+        attached += 1
 
     graph.graph["graph_name"] = "structure_graph_with_facilities"
     graph.graph["kind"] = "structure_graph_with_facilities"

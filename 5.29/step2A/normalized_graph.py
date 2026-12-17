@@ -1,4 +1,4 @@
-"""Step 2A normalized endpoint graph (LINE-only, post arc normalize)."""
+"""Step 2A normalized endpoint graph (LINE + retained ARC, post arc normalize)."""
 
 from __future__ import annotations
 
@@ -20,11 +20,11 @@ def build_normalized_graph(
   primitives: list[dict[str, Any]],
   cfg: CorridorPipelineConfig | None = None,
 ) -> tuple[nx.Graph, list[dict[str, Any]]]:
-  """Build endpoint graph from normalized LINE geometry only."""
+  """Build endpoint graph from normalized LINE and retained ARC geometry."""
   cfg = cfg or CorridorPipelineConfig()
   lines = [
     p for p in primitives
-    if str(p.get("type", "")).upper() == "LINE"
+    if str(p.get("type", "")).upper() in ("LINE", "ARC")
   ]
   filtered = filter_degenerate_segments(
     lines, min_length=cfg.min_length_filter,

@@ -24,7 +24,7 @@ class StraightWallConfig:
   """
 
   continuity_angle_deg: float = 5.0
-  continuity_lateral_tol: float = 1.0
+  continuity_lateral_tol: float = 0.8
   short_length_scale: float = 5.0
 
   @classmethod

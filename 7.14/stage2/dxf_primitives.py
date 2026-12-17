@@ -17,11 +17,15 @@ def median_char_height(primitives: list[dict], cfg: Stage2Config) -> float:
     return _median_char_height(primitives, fallback=float(cfg.fallback_char_height))
 
 
-def median_facility_size(primitives: list[dict], facility_layer: str) -> float | None:
+def median_facility_size(
+    primitives: list[dict], facility_layers: tuple[str, ...]
+) -> float | None:
+    from utils.entity_json import layer_matches_patterns
+
     sizes = [
         float(p["size"])
         for p in primitives
-        if p.get("layer") == facility_layer
+        if layer_matches_patterns(p.get("layer"), facility_layers)
         and p.get("entity_type") in {"LINE", "LWPOLYLINE", "ARC", "CIRCLE", "INSERT"}
         and float(p.get("size") or 0) > 0
     ]
